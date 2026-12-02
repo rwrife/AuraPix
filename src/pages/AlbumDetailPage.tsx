@@ -11,6 +11,7 @@ import type {
   SharePermission,
 } from '../domain/sharing/types';
 import { useAlbums } from '../features/albums/useAlbums';
+import { sortAlbumPhotos } from '../features/albums/sortAlbumPhotos';
 import { useAuth } from '../features/auth/useAuth';
 import { useLibrary } from '../features/library/useLibrary';
 import { useSharing } from '../features/sharing/useSharing';
@@ -18,6 +19,33 @@ import { useServices } from '../services/useServices';
 
 function toLibraryId(userId: string) {
   return `library-${userId}`;
+}
+
+function formatCaptureDate(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) ? new Date(timestamp).toLocaleString() : null;
+}
+
+function PhotoInfo({ photo }: { photo: Photo }) {
+  const metadata = photo.metadata;
+  const camera = [metadata?.cameraMake, metadata?.cameraModel].filter(Boolean).join(' ');
+  const dimensions =
+    metadata && metadata.width > 0 && metadata.height > 0
+      ? `${metadata.width} x ${metadata.height}`
+      : null;
+
+  return (
+    <>
+      <p className="state-message">Name: {photo.originalName}</p>
+      <p className="state-message">ID: {photo.id}</p>
+      <p className="state-message">
+        Captured: {formatCaptureDate(metadata?.takenAt) ?? 'Date unavailable'}
+      </p>
+      {camera && <p className="state-message">Camera: {camera}</p>}
+      {dimensions && <p className="state-message">Dimensions: {dimensions}</p>}
+    </>
+  );
 }
 
 export function AlbumDetailPage() {
@@ -87,7 +115,9 @@ export function AlbumDetailPage() {
 
   const album = albums.find((a) => a.id === albumId) ?? null;
 
-  const albumPhotos = allPhotos.filter((p) => albumId != null && p.albumIds.includes(albumId));
+  const albumPhotos = sortAlbumPhotos(
+    allPhotos.filter((p) => albumId != null && p.albumIds.includes(albumId))
+  );
 
   useEffect(() => {
     if (sharePermissionInput !== 'download') {
@@ -652,10 +682,7 @@ export function AlbumDetailPage() {
             </div>
             <div className="viewer-slide-panel-body">
               {viewerState?.activeTool === 'info' && (
-                <>
-                  <p className="state-message">Name: {viewerState?.currentPhoto.originalName}</p>
-                  <p className="state-message">ID: {viewerState?.currentPhoto.id}</p>
-                </>
+                <PhotoInfo photo={viewerState.currentPhoto} />
               )}
               {viewerState?.activeTool === 'versions' && (
                 <p className="state-message">Version history tools coming soon.</p>
